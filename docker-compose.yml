@@ -1,0 +1,48 @@
+services:
+  # PostgreSQL Database Service
+  postgres:
+    image: postgres:15-alpine
+    container_name: fintech_db
+    environment:
+      POSTGRES_DB: fintech_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data  # ← Named volume mount (correct)
+    networks:
+      - fintech-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Spring Boot Application Service
+  app:
+    build: .
+    container_name: fintech_app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fintech_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      JWT_SECRET: SuperSecretKeyForProductionChangeMe123!
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fintech-network
+    restart: unless-stopped
+
+# Root-level volumes definition (MAPPING, not list)
+volumes:
+  pgdata:  # ← This is a named volume declaration
+
+# Root-level networks definition
+networks:
+  fintech-network:
+    driver: bridge
